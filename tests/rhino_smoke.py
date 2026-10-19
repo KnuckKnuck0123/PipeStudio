@@ -95,6 +95,56 @@ try:
                         check(abs(volume - expected) < 0.02 * expected, label + ' frustum volume: {0} vs {1}'.format(volume, expected))
                 finally:
                     batch.Dispose()
+    # Offsets are model-unit shifts in the rotated section frame; taper must
+    # change the section size without scaling its lateral or depth adjustment.
+    for kind in [ProfileKind.Square, ProfileKind.Rectangle]:
+        for degrees in [0, 90]:
+            settings = ProfileSettings()
+            settings.Kind = kind
+            settings.Width = 2
+            settings.Height = 4
+            settings.OffsetX = .375
+            settings.OffsetY = -.25
+            settings.RotationDegrees = degrees
+            settings.EndScale = .5
+            rail_id, batch = generate(doc, straight, settings)
+            try:
+                label = 'open offset ' + str(kind) + ' rotation ' + str(degrees)
+                check(batch.Errors.Count == 0, label + ': ' + '; '.join([str(x) for x in batch.Errors]))
+                check(batch.Members.Count == 1 and batch.Members[0].Breps.Count == 1,
+                      label + ' one connected member')
+                brep = batch.Members[0].Breps[0]
+                check(brep.IsValid and brep.IsSolid, label + ' valid solid')
+                ok, section = straight.PerpendicularFrameAt(straight.Domain.T0)
+                check(ok, label + ' source frame')
+                section.Rotate(math.radians(degrees), section.ZAxis)
+                for distance, scale in [(5, .875), (15, .625)]:
+                    frame = rg.Plane(section)
+                    frame.Origin = rg.Point3d(0, 0, distance)
+                    contours = rg.Brep.CreateContourCurves(brep, frame)
+                    check(len(contours) == 1, label + ' single section contour')
+                    contour = contours[0]
+                    try:
+                        mass = rg.AreaMassProperties.Compute(contour)
+                        try:
+                            check(mass is not None and mass.Centroid.DistanceTo(frame.PointAt(.375, -.25)) < .005,
+                                  label + ' offset remains fixed through taper')
+                        finally:
+                            if mass is not None:
+                                mass.Dispose()
+                        contour.Transform(rg.Transform.PlaneToPlane(frame, rg.Plane.WorldXY))
+                        bounds = contour.GetBoundingBox(True)
+                        expected_height = 2 if kind == ProfileKind.Square else 4
+                        check(abs(bounds.Max.X - bounds.Min.X - 2 * scale) < .005,
+                              label + ' section width in rotated frame: ' + str(bounds.Max.X-bounds.Min.X) + ' expected ' + str(2*scale))
+                        check(abs(bounds.Max.Y - bounds.Min.Y - expected_height * scale) < .005,
+                              label + ' section height in rotated frame')
+                    finally:
+                        for contour in contours:
+                            contour.Dispose()
+                check(doc.Objects.FindId(rail_id) is not None, label + ' original rail preserved')
+            finally:
+                batch.Dispose()
     # Closed rails cannot silently introduce a taper seam.
     settings = ProfileSettings()
     settings.EndScale = 0.5
@@ -102,6 +152,67 @@ try:
     rail_id, batch = generate(doc, closed, settings)
     try:
         check(batch.Members.Count == 0 and batch.Errors.Count == 1, 'closed taper rejected')
+    finally:
+        batch.Dispose()
+    # DupFaceBorder on a converted SubD/NURBS face is often a closed, nonplanar
+    # PolyCurve with several smooth edge segments. It must form one continuous tube.
+    corners = [rg.Point3d(0, 0, 0), rg.Point3d(20, 0, 2),
+               rg.Point3d(20, 20, 5), rg.Point3d(0, 20, 1)]
+    border = rg.PolyCurve()
+    for start, middle, end in [
+            (corners[0], rg.Point3d(10, -2, 1), corners[1]),
+            (corners[1], rg.Point3d(22, 10, 4), corners[2]),
+            (corners[2], rg.Point3d(10, 22, 4), corners[3]),
+            (corners[3], rg.Point3d(-2, 10, 0), corners[0])]:
+        border.Append(rg.ArcCurve(rg.Arc(start, middle, end)))
+    check(border.IsClosed and border.IsValid, 'nonplanar face border source')
+    for kind in [ProfileKind.Circle, ProfileKind.Square]:
+        settings = ProfileSettings()
+        settings.Kind = kind
+        settings.Width = 1
+        rail_id, batch = generate(doc, border, settings)
+        try:
+            label = 'nonplanar face border ' + str(kind)
+            check(batch.Errors.Count == 0, label + ': ' + '; '.join([str(x) for x in batch.Errors]))
+            check(batch.Members.Count == 1, label + ' member')
+            check(batch.Members[0].Breps.Count == 1, label + ' one continuous member')
+            check(batch.Members[0].Breps[0].IsValid and batch.Members[0].Breps[0].IsSolid,
+                  label + ' valid solid')
+            check(doc.Objects.FindId(rail_id) is not None, label + ' original rail preserved')
+        finally:
+            batch.Dispose()
+    # Station positions are fractions of rail length, even when polyline segments differ.
+    unequal = rg.PolylineCurve([rg.Point3d(0, 0, 0), rg.Point3d(0, 0, 10), rg.Point3d(20, 0, 10)])
+    settings = ProfileSettings()
+    settings.Kind = ProfileKind.Circle
+    settings.Width = 2
+    settings.IntermediateStations.Add(TaperStation(.25, .5))
+    settings.IntermediateStations.Add(TaperStation(.75, 1.5))
+    rail_id, batch = generate(doc, unequal, settings)
+    try:
+        check(batch.Errors.Count == 0 and batch.Members.Count == 1,
+              'unequal polyline stations: ' + '; '.join([str(x) for x in batch.Errors]))
+        brep = batch.Members[0].Breps[0]
+        for label, plane, axis, expected in [
+                ('quarter', rg.Plane(rg.Point3d(0, 0, 7.5), rg.Vector3d.ZAxis), 'X', 1.0),
+                ('three-quarter', rg.Plane(rg.Point3d(12.5, 0, 10), rg.Vector3d.XAxis), 'Y', 3.0)]:
+            contours = rg.Brep.CreateContourCurves(brep, plane)
+            check(len(contours) > 0, label + ' polyline station contour')
+            diameter = (max(getattr(c.GetBoundingBox(True).Max, axis) for c in contours) -
+                        min(getattr(c.GetBoundingBox(True).Min, axis) for c in contours))
+            check(abs(diameter - expected) < .05, label + ' polyline station diameter')
+    finally:
+        batch.Dispose()
+    # An arbitrary profile on this closed border currently has no continuous
+    # Rhino sweep; report the failure instead of adding detached fragments.
+    settings = ProfileSettings()
+    settings.Kind = ProfileKind.Custom
+    settings.CustomOuterId = doc.Objects.AddCurve(rg.Circle(rg.Plane.WorldXY, 0.5).ToNurbsCurve())
+    rail_id, batch = generate(doc, border, settings)
+    try:
+        check(batch.Members.Count == 0 and batch.Errors.Count == 1,
+              'unsupported custom face border reports one failure')
+        check(doc.Objects.FindId(rail_id) is not None, 'unsupported custom face border preserves rail')
     finally:
         batch.Dispose()
     # Drawn custom profiles are copied into swept geometry at creation time.
@@ -121,6 +232,41 @@ try:
         check(batch.Members.Count == 1, 'custom polyline member')
     finally:
         batch.Dispose()
+    # A rail drawn with several points must make one continuous, capped member.
+    for points in [
+            [rg.Point3d(0, 0, 0), rg.Point3d(0, 0, 20), rg.Point3d(20, 0, 20)],
+            [rg.Point3d(0, 0, 0), rg.Point3d(0, 0, 20), rg.Point3d(20, 0, 20), rg.Point3d(20, 20, 20)]]:
+        rail = rg.PolylineCurve(points)
+        for kind in [ProfileKind.Custom, ProfileKind.Square, ProfileKind.Rectangle, ProfileKind.Circle]:
+            settings = ProfileSettings()
+            settings.Kind = kind
+            settings.CustomOuterId = rectangular_id if kind == ProfileKind.Custom else Guid.Empty
+            settings.Width = 2
+            settings.Height = 4 if kind == ProfileKind.Rectangle else 2
+            rail_id, batch = generate(doc, rail, settings)
+            try:
+                label = 'multi-point rail ' + str(kind) + ' with ' + str(len(points)) + ' points'
+                check(batch.Errors.Count == 0, label + ': ' + '; '.join([str(x) for x in batch.Errors]))
+                check(batch.Members.Count == 1 and batch.Members[0].Breps.Count == 1,
+                      label + ' one connected member')
+                check(batch.Members[0].Breps[0].IsValid and batch.Members[0].Breps[0].IsSolid,
+                      label + ' valid solid')
+            finally:
+                batch.Dispose()
+        settings = ProfileSettings()
+        settings.Kind = ProfileKind.Circle
+        settings.IntermediateStations.Add(TaperStation(.25, .5))
+        settings.IntermediateStations.Add(TaperStation(.75, 1.5))
+        rail_id, batch = generate(doc, rail, settings)
+        try:
+            label = 'multi-point rail with taper stations'
+            check(batch.Errors.Count == 0, label + ': ' + '; '.join([str(x) for x in batch.Errors]))
+            check(batch.Members.Count == 1 and batch.Members[0].Breps.Count == 1,
+                  label + ' one connected member')
+            check(batch.Members[0].Breps[0].IsValid and batch.Members[0].Breps[0].IsSolid,
+                  label + ' valid solid')
+        finally:
+            batch.Dispose()
     for hollow in [False, True]:
         settings = ProfileSettings()
         settings.Kind = ProfileKind.Custom

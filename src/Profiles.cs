@@ -5,6 +5,8 @@ namespace PipeStudio
 {
     public enum ProfileKind { Circle, Triangle, Square, Rectangle, Polygon, CStud, Lumber, IBeam, Angle, Custom }
 
+    public enum SectionPlacement { Center, Inside, Outside }
+
     public sealed class TaperStation
     {
         public double Position { get; set; }
@@ -26,10 +28,19 @@ namespace PipeStudio
         public double Lip { get; set; } = 0.5;
         public int Sides { get; set; } = 6;
         public double RotationDegrees { get; set; }
+        /// <summary>Inside/outside fits square, rectangle or lumber sections to a closed border.</summary>
+        public SectionPlacement Placement { get; set; } = SectionPlacement.Center;
+        /// <summary>Document-unit section adjustment, independent of taper.
+        /// Supported for Square, Rectangle and Lumber profiles.</summary>
+        public double OffsetX { get; set; }
+        public double OffsetY { get; set; }
+        public bool SupportsSectionOffset => Kind == ProfileKind.Square || Kind == ProfileKind.Rectangle || Kind == ProfileKind.Lumber;
         public double StartScale { get; set; } = 1.0;
         public double EndScale { get; set; } = 1.0;
         public List<TaperStation> IntermediateStations { get; set; } = new List<TaperStation>();
         public bool CapEnds { get; set; } = true;
+        /// <summary>Union touching closed members into assemblies after generating the rails.</summary>
+        public bool JoinMembers { get; set; }
         public string LumberSize { get; set; } = "2x4";
         public Guid CustomOuterId { get; set; }
         public Guid CustomInnerId { get; set; }
@@ -55,10 +66,16 @@ namespace PipeStudio
         public string Validate()
         {
             if (!Enum.IsDefined(typeof(ProfileKind), Kind)) return "Choose a valid profile.";
+            if (!Enum.IsDefined(typeof(SectionPlacement), Placement)) return "Choose a valid section placement.";
+            if (!SupportsSectionOffset && Placement != SectionPlacement.Center)
+                return "Inside/outside placement is available for square, rectangle and lumber profiles.";
             if (!Finite(Width) || Width <= 0) return "Width must be a finite positive number.";
             if (!Finite(Height) || Height <= 0) return "Height must be a finite positive number.";
             if (!Finite(Thickness) || Thickness < 0) return "Thickness must be a finite nonnegative number.";
             if (!Finite(Lip) || Lip < 0) return "Lip must be a finite nonnegative number.";
+            if (!Finite(OffsetX) || !Finite(OffsetY)) return "Section offsets must be finite numbers.";
+            if (!SupportsSectionOffset && (OffsetX != 0 || OffsetY != 0))
+                return "Section offsets are available for square, rectangle and lumber profiles.";
             if (!Finite(RotationDegrees)) return "Rotation must be a finite number.";
             if (!Finite(StartScale) || StartScale <= 0) return "Start scale must be a finite positive number.";
             if (!Finite(EndScale) || EndScale <= 0) return "End scale must be a finite positive number.";

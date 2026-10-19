@@ -1,6 +1,80 @@
 # Host validation
 
-Only the Rhino 8 macOS Apple Silicon geometry smoke and local Yak installation have been run in a licensed Rhino installation. Command UI, preview, undo, and the other host rows remain pending.
+Rhino 8 macOS Apple Silicon has native geometry, dialog layout, and local Yak installation checks. Noah confirmed completion of the manual path-selection, creation, Undo/Redo, and cancel/reopen checks on 2026-10-19. Other host rows remain pending.
+
+## Alpha.9 manual release confirmation (2026-10-19)
+
+- Noah confirmed that the previously requested manual workflow checks had already been completed: successful mouse path selection, member creation with normal command Undo/Redo, and cancel/reopen preview cleanup. This is user-confirmed manual validation, not a new automated UI pass.
+- The prior script-context Undo/Redo failures remain recorded below for traceability; the automated UI report remains inconclusive. They are not being relabeled as passing automated assertions.
+- Release scope remains an alpha prerelease with the documented join limitations and pending Rhino 7/Windows host validation.
+
+## Alpha.9 release review (2026-10-17)
+
+- Fixed rectangular section orientation when toggling Join on vertical and tilted planar straight frames. Added 32 directional section cases across XY, XZ, YZ, and tilted planes, rotations 0°/90°, both curve directions, and Join on/off. All pass.
+- Those tests also found slight section shrinkage on reversed closed straight loops in the native sweep. Eligible unjoined closed straight frames now use exact per-rail solids. The 106 assembly/path cases pass again; overlapping unjoined frames remain separate and retain source rail IDs.
+- Final candidate passes all seven headless suites: orientation, round borders (including failed-join preservation), straight assemblies, exact converted borders, square/rectangle joined borders, density/volume budgets, and 279 native smoke assertions. Standalone profile validation passes 193 assertions. Both framework builds have zero errors; existing NU1701/NU1900 warnings remain. Both alpha.9 Yak archives pass ZIP integrity checks.
+- Native C# UI checks passed two cancel/reopen cycles with preview pause/restore. Creation of 1 and 200 rectangular members passed valid-solid, current-layer, metadata, and unchanged-source checks before undo testing.
+- **Automated UI result was inconclusive:** native script-context undo/redo assertions failed (single-member Redo and subsequent 200-member Undo). The independent control could not be run because the user opened ONAIR; its scratch guard prevented writes. This has not been reproduced as a product bug after normal command completion. Successful mouse selection and normal command Undo/Redo were still pending at this review; see the subsequent manual confirmation above. No UI automation continued on ONAIR.
+- At this review, alpha.9 was packaged locally, not published. Circular converted-border assembly joins remain unresolved, as documented below. Rhino 7 and Windows host checks remain pending.
+
+### Repeat release validation
+
+Build the product and `validation/NativeUiChecks.csproj` in Release, then run `tests/rhino_release.py` inside Rhino. `PIPESTUDIO_ASSEMBLY` selects a fresh candidate DLL. UI checks require `PIPESTUDIO_UI_SCRATCH` to point to an explicitly owned empty document named `pipestudio-ui-empty.3dm`; the default harness is `validation/bin/Release/net7.0/NativeUiChecks.dll`. Missing UI authorization is recorded as skipped rather than passed. Detailed per-suite output goes to `build/review/release-regression.json`. Avoid scripted acceptance injection and native active-picker introspection; these are not reliable in this host.
+
+## Alpha.8 exact circle border checks (2026-10-16)
+
+- The alpha.7 fixture checks omitted Circle. Reproducing that profile on the exact two converted-SubD borders found open native Pipe surfaces before any assembly union.
+- Native FitRail and closed native Sweep alternatives were rejected: valid solids alone hid incorrect circular sections along long smooth spans. The fallback keeps native circular tubes on trimmed smooth spans and joins short ruled transitions through shared rational miter ellipses.
+- The new regression exercises diameters 0.5, 2, and 4 with joining off and on. Individual borders must remain valid closed solids; midspan section area, perimeter, and center must match the requested circle. Source CRCs and object counts must stay unchanged. The density budget is 5,000 surface control points per body.
+- **Circle assembly joining remains unresolved on this fixture.** The regression accepts only an explicit join error with both valid individual borders preserved, and checks their dimensions. It does not count those cases as successful joined assemblies. Use Join touching members off when testing the individual circular borders.
+
+- Final alpha.8 candidate passed the circle fixture's six cases (including explicit failed-join preservation), all 106 existing assembly/path cases, converted-border joins for square/rectangle, density/volume budgets, and the native smoke suite. Individual fallback borders use 15 faces and roughly 630–740 surface control points. Both framework builds and ZIP integrity checks pass. Alpha.8 is installed locally for Rhino 8; restart is required. No package was published.
+
+## Alpha.7 selection and simple assembly checks (2026-10-16)
+
+- Rhino 8 macOS passed 106 assembly/path cases: Circle, Square, and Rectangle; single lines, L/Z paths, closed loops, adjacent and partially shared frames, duplicate/reversed curves, three-frame aggregates, twelve box edges, six box-face borders, disjoint frames, and parallel members whose sections overlap. Square/Rectangle also passed separate box-face batches with joining disabled. Rotations include 0°, 30°, and 90°.
+- Assertions check valid closed solids, expected connected component counts, unchanged source objects and CRCs, and requested section area/perimeter at an unobstructed midspan. The deliberate parallel-overlap case checks the enlarged combined solid instead of an individual section. Reports: `build/review/assemblies-alpha7-100cases.txt` and `assemblies-regression.txt` (six additional cases).
+- Straight centered, capped, constant-section Square/Rectangle/Lumber assemblies use exact planar box solids and deduplicated segment topology. Other settings retain the existing sweep paths; the 106 cases do not establish reliability for arbitrary curved offsets or taper joins.
+- Constant-radius circular paths retain native Rhino pipe construction. Duplicate/reversed copies are removed before union.
+- Native semi-modal picker passed two cancel/reopen cycles with a curve already selected. Each cycle verifies preview pause, suppression of queued rebuilds during picking, restoration of prior rails on cancellation, and preview recovery. Successful interactive mouse selection remains a user check after restart.
+- Alpha.7 Yak archives pass ZIP integrity checks, and Rhino 8 accepted the local installation. Restart Rhino to load the update. No package was published.
+- Supplied converted-border joining, density/volume budgets, and the full native geometry smoke suite pass again. Both framework targets compile; 193 standalone profile assertions pass. Existing NU1701 reference warnings and unavailable NuGet vulnerability-feed warning remain.
+
+## Alpha.6 lighter geometry checks (2026-10-16)
+
+The exact supplied borders were measured in Rhino 8.35 on macOS, in inches with .01 model tolerance. Each fitted boundary must pass parameter-wise and curve-deviation checks within .0025 inch of its dense reference; endpoints are fixed. Individual frames remain two valid solids, and centered joined frames remain one valid solid. Measured volume changes are below .001%.
+
+| Profile / mode | Alpha.5 surface CVs | Alpha.6 surface CVs | Standalone model bytes, before → after |
+| --- | ---: | ---: | ---: |
+| Square / individual pair | 10,820 | 4,804 | 547,939 → 303,261 |
+| Square / joined | 5,176 | 1,584 | 551,698 → 378,860 |
+| Rectangle / individual pair | 10,770 | 5,932 | 551,153 → 352,547 |
+| Rectangle / joined | 4,816 | 1,480 | 531,682 → 364,460 |
+
+These sizes contain Breps without extra review meshes. `tests/rhino_density.py` enforces control-point budgets, volume, solid count, and source preservation. Final generation takes roughly .25–.41 seconds for these examples versus .07–.15 seconds before fitting; the optimization targets saved model weight, not generation time. Joint face counts are retained to preserve the verified join construction.
+
+## Alpha.5 assembly join checks (2026-10-16)
+
+- **Join touching members** constructs each physically identical shared span once before union. On the supplied pair, centered Square (2 × 2) and Rectangle (2 × 4) each produce one valid closed assembly solid at .01-inch tolerance. Volumes are 1136.164 and 2266.836 cubic inches, within 2% of unique rail length × section area; the openings remain open.
+- Inside/outside placement and Rectangle rotated 90° still fail to merge this pair. The panel reports a join issue and preserves both valid individual frames. Those variants are not counted as successful joined assemblies.
+- `tests/rhino_joined_border.py` checks the centered assemblies, source preservation, volume, and disconnected groups. Set `PIPESTUDIO_JOIN_EXTENDED=1` to also check failure preservation for offset/rotated variants.
+
+## Alpha.4 candidate checks (2026-10-16)
+
+- The standalone profile suite passes 193 assertions, including placement/offset validation and cloning.
+- Native Mac dialog rendering passes for Circle, Rectangle, and Custom at 420 × 440 and 380 × 340. Hidden fields leave no gaps, settings scroll, and Create/Cancel remain visible with a two-line status message.
+- `tests/fixtures/converted_face_borders.3dm` preserves the two supplied converted-face borders as a portable geometry regression. `tests/rhino_actual_border.py` exercises this fixture inside Rhino. Validity and solid flags alone are insufficient: corner overlap, section dimensions, and joins also need checking.
+- Both supplied borders produce one valid closed member each for square and rectangle sections in centered, inside, and outside placement (12 solids). Centered volumes are within 2% of section area × rail length. Shared corner polygons replace native sweep extensions on closed PolyCurves; curved sides are interpolated from tolerance-based samples.
+- Native Rhino smoke passes, including L/Z multi-point paths with rectangular profiles and rotated offsets on tapered straight square/rectangle members. Both framework targets compile. The archives pass ZIP integrity checks; alpha.4 is installed locally for Rhino 8 and needs a restart to load.
+- Joining separate overlapping frame members remains unreliable: BooleanUnion at document tolerance failed for five of six supplied profile/placement pairs. Each individual border is continuous and closed. No automatic assembly union is offered.
+
+## Multi-point and converted-face border fix (2026-10-13)
+
+- Rhino 8 native geometry smoke now covers L and Z polyline rails with circle, square, and custom profiles. Each creates one valid solid instead of separate capped pieces. A varying-radius circle on unequal polyline legs keeps its requested sizes at 25% and 75% of rail length.
+- A synthetic closed, nonplanar PolyCurve resembling a face border from SubD converted to NURBS produces one valid solid with circle and square profiles. When Rhino cannot make a continuous custom-profile sweep on this border, Pipe Studio reports one failed rail and creates no fragments.
+- Both Rhino targets build, the standalone profile suite passes 178 assertions, and the expanded Rhino 8 geometry smoke passes. Interactive command, preview, and an actual converted-face `.3dm` remain to be checked.
+- The dialog now starts at 420 × 440, hides controls that do not apply to the chosen profile, and keeps rail selection, status, and Create/Cancel outside the scrolling settings area. Both targets compile; visual layout and keyboard interaction still need a Rhino host check.
+- A screenshot of the still-loaded older dialog shows two selected paths with one failed sweep and a visibly distorted preview near an endpoint. Recheck both curves with a newly loaded build; the screenshot alone does not identify the failing curve or prove whether the new geometry fallback resolves it.
 
 ## 0.10 alpha feature checks (2026-10-12)
 
@@ -34,7 +108,7 @@ Only the Rhino 8 macOS Apple Silicon geometry smoke and local Yak installation h
 | Rhino 8 Windows | Default .NET / net7.0 | Pending | Pending | Pending |
 | Rhino 8 Windows | Legacy .NET Framework / net48 | Pending | Pending | Pending |
 | Rhino 8 macOS Intel | .NET / net7.0 | Pending | Pending | Pending |
-| Rhino 8 macOS Apple Silicon | .NET / net7.0 | Local Yak installed; command pending | Pending | Installed-package geometry smoke passed; undo pending |
+| Rhino 8 macOS Apple Silicon | .NET / net7.0 | Local Yak installed; command workflow confirmed by Noah | Manual selection and cancel/reopen confirmed by Noah (2026-10-19) | Native geometry suites pass; normal command Undo/Redo confirmed by Noah (2026-10-19) |
 
 Record Rhino's exact version, operating system, CPU architecture, document units, tolerance, and runtime for each pass. Include early Rhino 8 and the current service release when validating the .NET 7 baseline across Rhino's later runtime updates.
 
@@ -57,6 +131,8 @@ Record Rhino's exact version, operating system, CPU architecture, document units
 The profile tests exercise dimension validation, outline geometry, and lumber presets independently of Rhino. They do not test Rhino's native geometry kernel, Eto host behavior, caps, or package loading.
 
 After loading the plugin, run `tests/rhino_smoke.py` with Rhino's `RunPythonScript` command. This separate in-host smoke check exercises native geometry for straight and curved rails across the profile families, including taper and a volume check. Record its result in the host matrix; it does not cover UI interaction or package selection.
+
+Run `tests/rhino_actual_border.py` inside Rhino for the supplied converted-face regression. It uses a disposable document and writes review geometry under `build/review/`. Inspect the sharp returns and shared edge in addition to checking the numerical results. `PIPESTUDIO_ASSEMBLY` selects a candidate assembly, and `PIPESTUDIO_BORDER_FIXTURE` selects another input model.
 
 ```sh
 dotnet run --project tests/PipeStudio.ProfileTests.csproj

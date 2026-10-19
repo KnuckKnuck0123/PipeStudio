@@ -1,5 +1,51 @@
 # Changelog
 
+## 0.10.0-alpha.9 — 2026-10-19
+
+- Preserve rectangular width/depth orientation on vertical and tilted planar straight assemblies when enabling Join.
+- Use exact independent solids for eligible closed straight frames with joining disabled, avoiding section shrinkage on reversed loops.
+- Added directional section checks across four planes, rotations, and both curve directions, and real dialog creation/undo/redo checks for 1 and 200 curves.
+- Noah confirmed completion of manual mouse selection, normal command Undo/Redo, and cancel/reopen preview checks. Automated script-context Undo/Redo remains inconclusive.
+- Added a native release test runner with per-suite reports; optional exploratory offset unions stay available separately from strict join regressions.
+- Known converted-border circular assembly joins and some curved offset joins remain unsupported; valid individual geometry is preserved on failure.
+
+## 0.10.0-alpha.8 — Unreleased
+
+- Added a circular border fallback when native Pipe returns missing, invalid, or open geometry on a closed PolyCurve. Native circular tubes preserve the smooth spans; shared elliptical miter sections and short ruled transitions close the corners.
+- Added exact converted-SubD circle regression at diameters 0.5, 2, and 4, measuring actual circular cross-section size and preserving source geometry.
+- The supplied circle pair still cannot be reliably unioned. Failed joins retain both valid individual pipes and report an issue.
+
+## 0.10.0-alpha.7 — Unreleased
+
+- Path selection now enters interactive picking even when curves are already selected. Preview rebuilding pauses during selection, and cancelling restores the previous rails and preview.
+- Added exact box-based construction for centered, capped, constant-section square/rectangle/lumber assemblies made from straight segments. Shared edges, partial overlaps, crossings, and reversed duplicates are resolved before union.
+- Removed duplicate constant-radius circular paths before joining while retaining Rhino's native circle pipe builder.
+- Moved closed polyline sweep seams away from corners and retained individual plane orientation for straight border batches.
+- Preserved the lighter curved-border fitting from alpha.6.
+
+## 0.10.0-alpha.6 — Unreleased
+
+- Reduced the control-point count of closed border sweeps with shared cubic fits and adaptive knots. Exact corner endpoints are retained, and fits must stay within one quarter of model tolerance against the sampled tracks.
+- Removed unused geometry from joined Breps.
+- On the supplied square/rectangle fixture, joined frames use about 70% fewer surface control points; individual frames use 45–56% fewer. Saved Brep models are 31–45% smaller than alpha.5.
+- Added native density, volume, source-preservation, and closed-solid regressions.
+
+## 0.10.0-alpha.5 — Unreleased
+
+- Added **Join touching members** and source-rail metadata for joined assemblies.
+- Built shared centered border spans once before union, resolving the supplied square and rectangle assembly merge failures.
+- Added a portable joined-border regression with source preservation and volume checks to detect duplicated shared members or filled openings.
+- Retained individual valid members and reported an issue when a join cannot be completed.
+
+## 0.10.0-alpha.4 — Unreleased
+
+- Added centered, inside/infill, and outside/frame placement for closed square, rectangle, and lumber members, plus lateral and depth/inlay adjustments.
+- Reworked the compact dialog so irrelevant controls leave no empty rows, settings scroll, and Create/Cancel remain visible at the minimum window size.
+- Added the supplied converted-face borders as a portable Rhino regression fixture and expanded multi-point rail checks.
+- Constructed closed square/rectangle/lumber PolyCurve frames with shared corner sections to avoid folded native sweep miters on short curved returns.
+- Corrected tapered straight polygon sections with offsets and retained connected sweeps for multi-point paths.
+- Separate overlapping frames still require downstream joining; Rhino BooleanUnion does not reliably merge the supplied shared-edge pair.
+
 ## 0.10.0-alpha.3 — 2026-10-12
 
 - Added custom solid profiles from one closed planar curve and hollow profiles from two nested closed curves.
