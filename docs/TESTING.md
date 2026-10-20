@@ -1,5 +1,7 @@
 # Host validation
 
+For installation, manual test steps, and reporting results, use the [tester guide](TESTER_GUIDE.md). This page records developer validation evidence and remaining host checks.
+
 ## Alpha.10 curved orientation and unlimited selection (2026-10-19)
 
 - Rhino 8.35 on macOS Apple Silicon passes 172 measured curved orientation cases: planar arcs/S curves in XY, XZ, YZ, and tilted planes, plus a spatial S curve; constant/tapered/multiple equal stations; rotations and reversed directions. Rectangle checks measure dimensions and fixed offsets at three interior sections; Angle centroid checks detect flips hidden by symmetric sections. The previous alpha.9 review build fails 88 of these cases.

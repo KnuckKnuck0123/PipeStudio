@@ -6,7 +6,9 @@ Pipe Studio is a new RhinoCommon plugin for creating architectural members along
 
 **Status: 0.10 alpha prerelease.** The current prerelease is on [GitHub](https://github.com/KnuckKnuck0123/PipeStudio/releases/tag/v0.10.0-alpha.10) and Rhino Package Manager. It includes custom profiles, multiple taper stations, border placement, straight frame assemblies, improved curved-section orientation, and uncapped path selection. Validation coverage and remaining host checks are recorded in [docs/TESTING.md](docs/TESTING.md). Future ideas are in [docs/ROADMAP.md](docs/ROADMAP.md).
 
-The current version is **0.10.0-alpha.9**, with compact layout, interactive path picking, exact straight frame assemblies, and lighter curved border geometry. Native validation covers Rhino 8 on macOS Apple Silicon; Rhino 7 and Windows host checks remain pending.
+The current version is **0.10.0-alpha.10**. Native validation covers Rhino 8 on macOS Apple Silicon; Rhino 7 and Windows host checks remain pending.
+
+**Testing this release?** Start with the [tester guide](docs/TESTER_GUIDE.md) for installation, a 15–20 minute test sequence, and a bug-report checklist. Report problems through [GitHub Issues](https://github.com/KnuckKnuck0123/PipeStudio/issues).
 
 ## Profiles and controls
 
@@ -27,6 +29,10 @@ These are idealized geometric sections with sharp corners. Steel sizes are custo
 
 ## Use
 
+### Install from Rhino Package Manager
+
+Run `PackageManager`, enable **Include pre-releases**, search for **PipeStudio**, and install **0.10.0-alpha.10**. Restart Rhino, then run `PipeStudio`. See [McNeel's installation guide](https://www.rhino3d.com/en/docs/guides/scripts-plugins/how-to-use/) for Package Manager help.
+
 ### Test without installing a package
 
 In Rhino, run `RunPythonScript` and select `scripts/TestPipeStudio.py`. This loads the compiled DLL and opens the panel directly, without registering a plugin or installing a Yak package. Use a scratch model: **Create members** adds real objects, while **Cancel** adds none. Restart Rhino after rebuilding because loaded .NET assemblies remain in memory. For separate geometry checks, run `tests/rhino_smoke.py`; it uses a disposable headless document.
@@ -39,11 +45,11 @@ In Rhino, run `RunPythonScript` and select `scripts/TestPipeStudio.py`. This loa
 4. Choose a profile and dimensions. Review the preview, rotation, taper, and caps.
    For **Custom curve**, click **Select profile curve(s)…** and pick the outer curve, then optionally an inner curve. Press Enter after picking only one curve. For repeated grow/shrink taper, enter intermediate `position:scale` pairs in ascending order.
 5. Enable **Join touching members** to create assemblies from touching closed members. Use **Centered** placement first when joining neighboring face borders; offset variants can produce difficult coincident interfaces. Review the status to confirm the joined member count.
-6. Click **Create members**. If a rail or join fails, the panel reports the issue and offers creation of the valid members. Cancel clears the preview without adding objects.
+6. Click **Create members**. If some rails or joins fail, the valid members are created and the issues are written to Rhino's command history. Review the panel's issue count before creation and inspect the resulting objects. Cancel clears the preview without adding objects.
 
 Sections default to centered on rails. For square, rectangle, and lumber, choose inside or outside placement on a closed border, then use lateral and depth/inlay adjustments for clearance or recess. Offsets remain constant when taper changes the section size. On spatial borders, inside/outside uses the border's fitted plane; inspect the preview when the border folds strongly out of that plane.
 
-The initial orientation on open rails comes from Rhino's perpendicular frame, with an additional rotation around the rail. Curved and closed rails can twist or fail at tight bends; use the preview to inspect the result. Taper follows rail direction: reverse the curve to swap its start and end.
+Open planar curves align their sections to the rail plane; spatial curves use transported section frames to minimize unwanted rotation. The rotation control turns the section around the rail. Tight bends and strongly folded borders can still produce failures; inspect both preview and created geometry. Taper follows rail direction: reverse the curve to swap its start and end. Members are static geometry, and settings currently reset when reopening the command.
 
 For local Yak testing, use the distribution matching your Rhino major version from `build/packages/`. Rhino's Yak CLI accepts `yak install <path-to-package.yak>`; restart Rhino and run `PipeStudio`. Installation is a separate, explicit action.
 
@@ -63,8 +69,8 @@ Outputs:
 ```text
 bin/Release/net48/PipeStudio.rhp
 bin/Release/net7.0/PipeStudio.rhp
-build/packages/PipeStudio-0.10.0-alpha.9-rh7_0-any.yak
-build/packages/PipeStudio-0.10.0-alpha.9-rh8_0-any.yak
+build/packages/PipeStudio-0.10.0-alpha.10-rh7_0-any.yak
+build/packages/PipeStudio-0.10.0-alpha.10-rh8_0-any.yak
 ```
 
 The Rhino 7 distribution contains the `net48` plugin at the package root. The Rhino 8 distribution contains `net48/` and `net7.0/` folders so Rhino selects the matching runtime. Packages contain PipeStudio, its manifest, icon, readme, and MIT license; Rhino supplies RhinoCommon, Rhino.UI, and Eto.
