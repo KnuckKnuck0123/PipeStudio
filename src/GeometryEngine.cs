@@ -136,9 +136,10 @@ namespace PipeStudio
                         }
                         else
                         {
-                            Plane plane;
-                            if (!rail.PerpendicularFrameAt(rail.Domain.T0, out plane))
+                            var startFrames = SectionFrames(rail, new[] { rail.Domain.T0 }, doc.ModelAbsoluteTolerance);
+                            if (startFrames == null || startFrames.Length == 0)
                                 throw new InvalidOperationException("Cannot find a start frame for this rail.");
+                            var plane = startFrames[0];
                             plane.Rotate(settings.RotationDegrees * Math.PI / 180.0, plane.ZAxis);
                             var points = new List<Point3d>();
                             foreach (var p in ProfileCatalog.GetOutline(settings)) points.Add(plane.PointAt(p[0] * settings.StartScale + settings.OffsetX, p[1] * settings.StartScale + settings.OffsetY));
@@ -156,7 +157,7 @@ namespace PipeStudio
                                     {
                                         // Use transported frames to keep the two sections consistently oriented.
                                         var parameters = rail.DivideByCount(32, true);
-                                        var frames = parameters == null ? null : rail.GetPerpendicularFrames(parameters);
+                                        var frames = parameters == null ? null : SectionFrames(rail, parameters, doc.ModelAbsoluteTolerance);
                                         if (frames == null || frames.Length < 2)
                                             throw new InvalidOperationException("Cannot find taper frames for this rail.");
                                         var startFrame = frames[0];
@@ -741,6 +742,41 @@ namespace PipeStudio
             }
         }
 
+        // Use the same orientation for section placement and sweep transport. A planar
+        // rail has a natural up direction, including through curvature inflections.
+        private static bool PlanarUp(Curve rail, double tolerance, out Vector3d normal)
+        {
+            normal = Vector3d.Unset;
+            Plane plane;
+            if (rail.IsLinear(tolerance) || !rail.TryGetPlane(out plane, tolerance)) return false;
+            normal = plane.Normal;
+            double dominant = Math.Abs(normal.X) >= Math.Abs(normal.Y) && Math.Abs(normal.X) >= Math.Abs(normal.Z)
+                ? normal.X : Math.Abs(normal.Y) >= Math.Abs(normal.Z) ? normal.Y : normal.Z;
+            if (dominant < 0) normal = -normal;
+            return normal.Unitize();
+        }
+
+        private static Plane[] SectionFrames(Curve rail, double[] parameters, double tolerance)
+        {
+            Vector3d normal;
+            if (PlanarUp(rail, tolerance, out normal))
+            {
+                return parameters.Select(t => {
+                    var tangent = rail.TangentAt(t);
+                    var x = Vector3d.CrossProduct(normal, tangent); x.Unitize();
+                    return new Plane(rail.PointAt(t), x, Vector3d.CrossProduct(tangent, x));
+                }).ToArray();
+            }
+            // Transport through the whole rail even when only the end sections are
+            // requested. Sparse taper stations must not skip spatial bends.
+            var samples = rail.DivideByCount(128, true);
+            if (samples == null) return null;
+            var all = samples.Concat(parameters).Distinct().OrderBy(t => t).ToArray();
+            var frames = rail.GetPerpendicularFrames(all);
+            if (frames == null || frames.Length != all.Length) return null;
+            return parameters.Select(t => frames[Array.BinarySearch(all, t)]).ToArray();
+        }
+
         private static Brep[] SweepContinuous(RhinoDoc doc, Curve rail, Curve[] sections, double[] parameters)
         {
             var sweep = new SweepOneRail
@@ -750,6 +786,9 @@ namespace PipeStudio
                 ClosedSweep = rail.IsClosed,
                 MiterType = 1
             };
+            Vector3d normal;
+            if (PlanarUp(rail, doc.ModelAbsoluteTolerance, out normal))
+                sweep.SetRoadlikeUpDirection(normal);
             Brep[] bodies = sections.Length == 1 ? sweep.PerformSweep(rail, sections[0]) :
                 parameters == null ? sweep.PerformSweep(rail, sections) : sweep.PerformSweep(rail, sections, parameters);
             if (bodies != null && bodies.Length == 1 && (!rail.IsClosed || bodies[0].IsSolid))
@@ -778,7 +817,7 @@ namespace PipeStudio
                 else if (!rail.NormalizedLengthParameter(stations[i].Position, out parameters[i]))
                     throw new InvalidOperationException("Cannot place a taper station on this rail.");
             }
-            var frames = rail.GetPerpendicularFrames(parameters);
+            var frames = SectionFrames(rail, parameters, doc.ModelAbsoluteTolerance);
             if (frames == null || frames.Length != stations.Count)
                 throw new InvalidOperationException("Cannot find section frames for this rail.");
             var outer = new Curve[stations.Count];

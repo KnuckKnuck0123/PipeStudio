@@ -4,7 +4,7 @@
 
 Pipe Studio is a new RhinoCommon plugin for creating architectural members along path curves. It targets **Rhino 7 and Rhino 8 on macOS and Windows** with a shared Eto interface and AnyCPU assemblies.
 
-**Status: 0.10 alpha prerelease.** The current prerelease is on [GitHub](https://github.com/KnuckKnuck0123/PipeStudio/releases/tag/v0.10.0-alpha.9) and Rhino Package Manager. It includes custom profiles, multiple taper stations, border placement, and straight frame assemblies. Validation coverage and remaining host checks are recorded in [docs/TESTING.md](docs/TESTING.md). Future ideas are in [docs/ROADMAP.md](docs/ROADMAP.md).
+**Status: 0.10 alpha prerelease.** The current prerelease is on [GitHub](https://github.com/KnuckKnuck0123/PipeStudio/releases/tag/v0.10.0-alpha.10) and Rhino Package Manager. It includes custom profiles, multiple taper stations, border placement, straight frame assemblies, improved curved-section orientation, and uncapped path selection. Validation coverage and remaining host checks are recorded in [docs/TESTING.md](docs/TESTING.md). Future ideas are in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 The current version is **0.10.0-alpha.9**, with compact layout, interactive path picking, exact straight frame assemblies, and lighter curved border geometry. Native validation covers Rhino 8 on macOS Apple Silicon; Rhino 7 and Windows host checks remain pending.
 
@@ -35,7 +35,7 @@ In Rhino, run `RunPythonScript` and select `scripts/TestPipeStudio.py`. This loa
 
 1. Load the appropriate `PipeStudio.rhp` through Rhino's plugin manager, or drag the file into Rhino. For Rhino 7 use the `net48` build; for Rhino 8's default .NET runtime use `net7.0`. Rhino 8 Windows running the legacy .NET Framework runtime uses `net48`.
 2. Run `PipeStudio`.
-3. Click **Select path curves…** and select up to 2,000 curves. For batches over 200, the viewport previews the first 200; **Create** processes every selected curve.
+3. Click **Select path curves…** and select your curves; there is no fixed selection limit. For batches over 200, the viewport previews the first 200; **Create** processes every selected curve. Practical batch size depends on available memory and geometry complexity.
 4. Choose a profile and dimensions. Review the preview, rotation, taper, and caps.
    For **Custom curve**, click **Select profile curve(s)…** and pick the outer curve, then optionally an inner curve. Press Enter after picking only one curve. For repeated grow/shrink taper, enter intermediate `position:scale` pairs in ascending order.
 5. Enable **Join touching members** to create assemblies from touching closed members. Use **Centered** placement first when joining neighboring face borders; offset variants can produce difficult coincident interfaces. Review the status to confirm the joined member count.

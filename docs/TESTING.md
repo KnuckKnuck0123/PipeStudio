@@ -1,5 +1,13 @@
 # Host validation
 
+## Alpha.10 curved orientation and unlimited selection (2026-10-19)
+
+- Rhino 8.35 on macOS Apple Silicon passes 172 measured curved orientation cases: planar arcs/S curves in XY, XZ, YZ, and tilted planes, plus a spatial S curve; constant/tapered/multiple equal stations; rotations and reversed directions. Rectangle checks measure dimensions and fixed offsets at three interior sections; Angle centroid checks detect flips hidden by symmetric sections. The previous alpha.9 review build fails 88 of these cases.
+- Planar open curves now share a canonical plane normal for section placement and roadlike sweep orientation. Spatial section placement uses transport through 128 rail intervals, including requested station parameters; spatial regressions compare against a denser 512-interval native reference. This covers the tested smooth curves, not every possible tight spatial bend.
+- The fixed 2,000-path picker rejection is removed. A native 2,501-rail Rectangle batch produces 2,501 valid solids with correct source associations and unchanged source curves. The preview remains capped at 200. Interactive selection above 2,000 remains a manual check; memory and geometry complexity determine practical capacity.
+- Existing orientation, round-border, 106 assembly/path cases, exact converted-border, joined-border, density, and 279-assertion smoke suites pass. Standalone profiles pass 193 assertions. Both Release framework builds pass with existing NU1701/NU1900 warnings; build with `--disable-build-servers --maxcpucount:1 /p:UseSharedCompilation=false` to avoid a stalled shared compiler in this environment.
+- Both alpha.10 Yak archives pass ZIP integrity checks. Rhino 8 accepted the local installation. Noah subsequently confirmed that curved-profile orientation was much better and approved prerelease publication. Interactive selection above 2,000 and Rhino 7/Windows checks remain pending.
+
 Rhino 8 macOS Apple Silicon has native geometry, dialog layout, and local Yak installation checks. Noah confirmed completion of the manual path-selection, creation, Undo/Redo, and cancel/reopen checks on 2026-10-19. Other host rows remain pending.
 
 ## Alpha.9 manual release confirmation (2026-10-19)

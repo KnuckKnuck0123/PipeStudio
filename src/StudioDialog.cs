@@ -13,7 +13,6 @@ namespace PipeStudio
 {
     internal sealed class StudioDialog : Dialog
     {
-        private const int MaxBatchCurves = 2000;
         private const int PreviewCurves = 200;
         private readonly RhinoDoc document;
         private readonly StudioPreview preview;
@@ -276,7 +275,7 @@ namespace PipeStudio
             if (closing || documentClosed) return;
             using (var getter = new GetObject())
             {
-                getter.SetCommandPrompt("Select Pipe Studio path curves (maximum " + MaxBatchCurves + ")");
+                getter.SetCommandPrompt("Select Pipe Studio path curves");
                 getter.GeometryFilter = ObjectType.Curve;
                 getter.SubObjectSelect = false;
                 // Always enter interactive selection, even if curves are already selected.
@@ -284,11 +283,6 @@ namespace PipeStudio
                 getter.AlreadySelectedObjectSelect = true;
                 getter.GetMultiple(1, 0);
                 if (closing || documentClosed || getter.CommandResult() != Rhino.Commands.Result.Success) return;
-                if (getter.ObjectCount > MaxBatchCurves)
-                {
-                    pickError = "Select no more than " + MaxBatchCurves + " curves per batch. Previous paths retained.";
-                    return;
-                }
                 rails.Clear();
                 for (int i = 0; i < getter.ObjectCount; ++i) rails.Add(getter.Object(i).ObjectId);
             }

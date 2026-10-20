@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.0-alpha.10 — 2026-10-19
+
+- Keep open planar curved sections aligned to the rail plane using matching section frames and sweep orientation, including vertical/tilted arcs and S curves.
+- Transport spatial section frames across the full rail rather than only the requested taper stations, keeping constant and multi-station orientations consistent.
+- Remove the fixed 2,000-path selection limit. Preview remains limited to the first 200 curves; Create processes the full selection.
+- Add measured curved-section orientation regressions and a 2,501-member batch regression.
+- Noah confirmed the curved-profile behavior improved in the locally installed build and approved prerelease publication.
+
 ## 0.10.0-alpha.9 — 2026-10-19
 
 - Preserve rectangular width/depth orientation on vertical and tilted planar straight assemblies when enabling Join.

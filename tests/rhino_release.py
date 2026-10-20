@@ -6,7 +6,7 @@ root=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 report=os.path.join(root,'build/review/release-regression.json')
 os.makedirs(os.path.dirname(report),exist_ok=True)
 results=[]
-for name in ['rhino_orientation.py','rhino_round_border.py','rhino_assemblies.py',
+for name in ['rhino_orientation.py','rhino_curved_orientation.py','rhino_large_batch.py','rhino_round_border.py','rhino_assemblies.py',
              'rhino_actual_border.py','rhino_joined_border.py','rhino_density.py',
              'rhino_smoke.py','rhino_ui_workflow.py']:
     if name=='rhino_ui_workflow.py' and not os.environ.get('PIPESTUDIO_UI_SCRATCH'):
