@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.0 — 2026-12-13
+
+- Promote the 0.10 feature set to a standard (non-prerelease) Rhino Package Manager release.
+- Includes the `PipeStudio` Rhino toolbar button (`PipeStudio.rui`), custom solid/hollow profiles, multi-station taper, closed-border placement/offsets, **Join touching members** with post-join material coverage verification, independent curved rail frames, structured issue inspection with path selection/zoom, independent preview edge visibility, remembered settings with Reset, and uncapped path selection.
+- Native validation covers Rhino 8 on macOS Apple Silicon (13/13 headless suites + 193 profile assertions); Rhino 7 and Windows host checks remain pending.
+
 ## 0.10.0-alpha.13 — 2026-12-13
 
 - Add a `PipeStudio` Rhino toolbar (`PipeStudio.rui`) bundled in both Yak packages, with a button that runs `! _PipeStudio` and simplified light/dark vector SVG icons.

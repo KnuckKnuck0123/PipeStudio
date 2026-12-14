@@ -4,7 +4,7 @@
 
 Pipe Studio is a new RhinoCommon plugin for creating architectural members along path curves. It targets **Rhino 7 and Rhino 8 on macOS and Windows** with a shared Eto interface and AnyCPU assemblies.
 
-**Status: 0.10 alpha prerelease.** The current prerelease is **0.10.0-alpha.13** on Rhino Package Manager (see [GitHub Releases](https://github.com/KnuckKnuck0123/PipeStudio/releases) for release history). It includes a Rhino toolbar button, custom profiles, multiple taper stations, border placement, straight frame assemblies, independent curved rail frames, post-join material coverage checks, structured issue inspection, remembered settings, and uncapped path selection. Validation coverage and remaining host checks are recorded in [docs/TESTING.md](docs/TESTING.md). Future ideas are in [docs/ROADMAP.md](docs/ROADMAP.md).
+**Status: 0.10.0 release.** The current release is **0.10.0** on Rhino Package Manager (see [GitHub Releases](https://github.com/KnuckKnuck0123/PipeStudio/releases) for release history). It includes a Rhino toolbar button, custom profiles, multiple taper stations, border placement, straight frame assemblies, independent curved rail frames, post-join material coverage checks, structured issue inspection, remembered settings, and uncapped path selection. Validation coverage and remaining host checks are recorded in [docs/TESTING.md](docs/TESTING.md). Future ideas are in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Native validation covers Rhino 8 on macOS Apple Silicon; Rhino 7 and Windows host checks remain pending.
 
@@ -31,7 +31,7 @@ These are idealized geometric sections with sharp corners. Steel sizes are custo
 
 ### Install from Rhino Package Manager
 
-Run `PackageManager`, enable **Include pre-releases**, search for **PipeStudio**, and install **0.10.0-alpha.13**. Restart Rhino, then click the **PipeStudio** toolbar button or run `PipeStudio`. See [McNeel's installation guide](https://www.rhino3d.com/en/docs/guides/scripts-plugins/how-to-use/) for Package Manager help.
+Run `PackageManager`, search for **PipeStudio**, and install **0.10.0**. Restart Rhino, then click the **PipeStudio** toolbar button or run `PipeStudio`. See [McNeel's installation guide](https://www.rhino3d.com/en/docs/guides/scripts-plugins/how-to-use/) for Package Manager help.
 
 ### Test without installing a package
 
@@ -69,8 +69,8 @@ Outputs:
 ```text
 bin/Release/net48/PipeStudio.rhp
 bin/Release/net7.0/PipeStudio.rhp
-build/packages/PipeStudio-0.10.0-alpha.13-rh7_0-any.yak
-build/packages/PipeStudio-0.10.0-alpha.13-rh8_0-any.yak
+build/packages/PipeStudio-0.10.0-rh7_0-any.yak
+build/packages/PipeStudio-0.10.0-rh8_0-any.yak
 ```
 
 The Rhino 7 distribution contains the `net48` plugin at the package root. The Rhino 8 distribution contains `net48/` and `net7.0/` folders so Rhino selects the matching runtime. Packages contain PipeStudio, its manifest, icon, readme, and MIT license; Rhino supplies RhinoCommon, Rhino.UI, and Eto.
