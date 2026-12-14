@@ -5,6 +5,7 @@ Writes standalone Breps and a report under build/review; never edits the active 
 """
 import hashlib
 import json
+import math
 import os
 import traceback
 import Rhino
@@ -23,8 +24,9 @@ doc = None
 source = None
 batch = None
 
-# Alpha.5 results on the exact fixture, Rhino 8.35 on macOS, tolerance .01 inch.
-# Counts include all stored underlying surfaces, matching the actual saved Brep.
+# Alpha.5 measurements are provenance for density and historical corner-volume
+# changes, not the expected shape of alpha.11's repaired individual corners.
+# Counts include all stored underlying surfaces, matching the saved Brep.
 baseline = {
     ('Square', False): (10820, [696.64270976641, 694.5642897646635]),
     ('Square', True): (5176, [1136.1635496803165]),
@@ -66,6 +68,7 @@ try:
             ids.Add(doc.Objects.AddCurve(obj.Geometry))
     assert ids.Count == 2, 'Density budgets apply to the two converted face borders'
     original_crcs = [doc.Objects.FindId(key).Geometry.DataCRC(0) for key in ids]
+    rail_lengths = [doc.Objects.FindId(key).Geometry.GetLength() for key in ids]
     log('Assembly: ' + assembly.FullName)
     for kind in ['Square', 'Rectangle']:
         for joined in [False, True]:
@@ -81,6 +84,21 @@ try:
             assert all(body.IsValid and body.IsSolid for body in bodies), 'Invalid or open output'
             control_points = 0
             volumes = []
+            volumes_by_rail = {}
+            if not joined:
+                # Preserve source identity: sorting independent body volumes can
+                # compare one rail against the other rail's historical result.
+                for member in batch.Members:
+                    key = str(member.RailId)
+                    assert key in [str(id) for id in ids], 'Unknown source rail association'
+                    assert key not in volumes_by_rail, 'Duplicate source rail association'
+                    assert member.Breps.Count == 1, 'Expected one independent solid per rail'
+                    mass = rg.VolumeMassProperties.Compute(member.Breps[0])
+                    assert mass is not None, 'Cannot measure independent member volume'
+                    try:
+                        volumes_by_rail[key] = mass.Volume
+                    finally:
+                        mass.Dispose()
             for body in bodies:
                 for surface in body.Surfaces:
                     nurbs = surface.ToNurbsSurface()
@@ -91,6 +109,8 @@ try:
                 mass = rg.VolumeMassProperties.Compute(body)
                 assert mass is not None, 'Could not measure the output volume'
                 try:
+                    assert mass.Volume > 0 and not math.isnan(mass.Volume) and not math.isinf(mass.Volume), \
+                        'Nonfinite or nonpositive member volume'
                     volumes.append(mass.Volume)
                 finally:
                     mass.Dispose()
@@ -106,13 +126,36 @@ try:
             finally:
                 artifact.Dispose()
             old_points, old_volumes = baseline[(kind, joined)]
+            historical_deltas = None
+            ideal_volumes = None
+            if not joined:
+                volumes = [volumes_by_rail[str(key)] for key in ids]
+                historical_deltas = [(actual - old) / old for actual, old in zip(volumes, old_volumes)]
+                area = 4.0 if kind == 'Square' else 8.0
+                ideal_volumes = [area * length for length in rail_lengths]
             log({'profile': kind, 'joined': joined, 'control_points': control_points,
                  'baseline_control_points': old_points, 'bytes': os.path.getsize(artifact_path),
-                 'faces': sum(body.Faces.Count for body in bodies), 'volumes': volumes})
+                 'faces': sum(body.Faces.Count for body in bodies), 'volumes': volumes,
+                 'volume_source_rails': None if joined else [str(key) for key in ids],
+                 'historical_relative_volume_changes': historical_deltas,
+                 'ideal_symmetric_sweep_volumes': ideal_volumes,
+                 'volume_acceptance': ('historical_assembly_0.5_percent' if joined else
+                                       'source_associated_ideal_symmetric_sweep_2_percent')})
             budget = .4 if joined else .6
             assert control_points <= old_points * budget, 'Control point count exceeds the reduced-geometry budget'
-            for actual, expected in zip(sorted(volumes), sorted(old_volumes)):
-                assert abs(actual - expected) <= expected * .005, 'Volume changed by more than 0.5 percent'
+            if joined:
+                for actual, expected in zip(sorted(volumes), sorted(old_volumes)):
+                    assert abs(actual - expected) <= expected * .005, 'Assembly volume changed by more than 0.5 percent'
+            else:
+                # A centered, symmetric section's ideal regular sweep integrates
+                # to section area * rail length. Local miter transitions depart
+                # from that ideal. The actual-border suite already uses this
+                # independent ideal metric with a 5% envelope; enforce a tighter
+                # 2% per-rail envelope here, alongside independent section tests.
+                # Do not silently rebaseline historical corner-shape changes.
+                for index, (actual, ideal) in enumerate(zip(volumes, ideal_volumes)):
+                    assert actual > 0 and abs(actual - ideal) <= ideal * .02, \
+                        'Rail %s volume deviates more than 2%% from its ideal symmetric sweep' % (index + 1)
             assert doc.Objects.Count == ids.Count, 'Build added or deleted input document objects'
             assert original_crcs == [doc.Objects.FindId(key).Geometry.DataCRC(0) for key in ids], \
                 'Build modified a source rail'

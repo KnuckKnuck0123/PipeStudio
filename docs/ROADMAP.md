@@ -1,6 +1,8 @@
-# PipeStudio ideas after alpha.10
+# PipeStudio next steps
 
 These are design notes, not promised release dates. Alpha.10 is published for testing. Custom solid/hollow profiles, multiple taper stations, border placement/offsets, Join touching members, and uncapped batch selection have shipped. See the [tester guide](TESTER_GUIDE.md) for the current workflow and [TESTING.md](TESTING.md) for measured coverage.
+
+Alpha.11 is installed locally. The [2026-10-25 QA/QC review](QA_QC_REVIEW.md) adds measured selection-context failures and a repeatable spatial cage. Its implementation order takes priority over the older feature ordering below: first material coverage and predictable frames, then clear issue/preview inspection, then robust joint topology, then repeat/edit convenience. New tests that expose unresolved defects are identified explicitly; they are not included in the existing passing release summary.
 
 ## Recommended priorities
 

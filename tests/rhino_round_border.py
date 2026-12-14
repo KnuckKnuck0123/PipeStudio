@@ -34,6 +34,7 @@ before = [doc.Objects.FindId(id).Geometry.DataCRC(0) for id in ids]
 result = Rhino.FileIO.File3dm()
 result.Settings.ModelUnitSystem = doc.ModelUnitSystem
 failures = []
+QA_CAPABILITIES = []
 try:
     for diameter in [.5,2,4]:
         for join in [False, True]:
@@ -50,9 +51,14 @@ try:
                     assert all(str(error).startswith('Join:') for error in batch.Errors)
                     assert len(bodies) == 2, 'failed join must preserve both individual pipes'
                     log('JOIN UNRESOLVED: valid individual pipes preserved')
+                    QA_CAPABILITIES.append({'case': 'Circle diameter%s joined' % diameter,
+                                            'outcome': 'fallback_verified',
+                                            'detail': 'Assembly unresolved; both valid pipes preserved'})
                 else:
                     assert batch.Errors.Count == 0
                     assert len(bodies) == (1 if join else 2)
+                    QA_CAPABILITIES.append({'case': 'Circle diameter%s join=%s' % (diameter, join),
+                                            'outcome': 'supported'})
                 assert all(b.IsValid and b.IsSolid for b in bodies)
                 for b in bodies:
                     log(('faces',b.Faces.Count,'CVs',controls(b)))

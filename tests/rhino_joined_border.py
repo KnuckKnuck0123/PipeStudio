@@ -72,6 +72,7 @@ try:
             ids.Add(doc.Objects.AddCurve(obj.Geometry))
     assert ids.Count == 2, 'Fixture must contain the exact pair of shared-edge borders'
     before = snapshot(doc, ids)
+    before_crcs = [doc.Objects.FindId(key).Geometry.DataCRC(0) for key in ids]
     original_count = doc.Objects.Count
     length = unique_length([doc.Objects.FindId(id).Geometry for id in ids],
                            doc.ModelAbsoluteTolerance * .1)
@@ -79,6 +80,7 @@ try:
     result.Settings.ModelUnitSystem = doc.ModelUnitSystem
     result.Settings.ModelAbsoluteTolerance = doc.ModelAbsoluteTolerance
     cases = [(kind, 'Center', 0, 0) for kind in ('Square', 'Rectangle')]
+    QA_CAPABILITIES = []
     if os.environ.get('PIPESTUDIO_JOIN_EXTENDED') == '1':
         cases.extend((kind, placement, 0, 0) for kind in ('Square', 'Rectangle')
                      for placement in ('Inside', 'Outside'))
@@ -95,6 +97,10 @@ try:
         settings.JoinMembers = True
         batch = build.Invoke(None, Array[Object]([doc, ids, settings]))
         log('%s members=%s errors=%s' % (name, batch.Members.Count, list(batch.Errors)))
+        # Failed-join paths must prove preservation too, before their continue.
+        assert doc.Objects.Count == original_count, name + ': source document object count changed'
+        assert before_crcs == [doc.Objects.FindId(key).Geometry.DataCRC(0) for key in ids], \
+            name + ': source rail geometry changed'
         strict = placement == 'Center' and rotation == 0 and depth == 0
         if strict:
             assert batch.Errors.Count == 0, name + ': join reported an error'
@@ -103,12 +109,15 @@ try:
             assert not strict and len(bodies) == 2, name + ': failed join must retain both valid frames'
             assert all(b.IsValid and b.IsSolid for b in bodies)
             assert all(str(error).startswith('Join:') for error in batch.Errors)
+            QA_CAPABILITIES.append({'case': name, 'outcome': 'fallback_verified',
+                                    'detail': 'Join failed explicitly; valid originals and source rails preserved'})
             batch.Dispose()
             batch = None
             continue
         assert batch.Members.Count == 1 and len(bodies) == 1, name + ': expected one assembly solid'
         body = bodies[0]
         assert body.IsValid and body.IsSolid, name + ': output is not a valid closed solid'
+        QA_CAPABILITIES.append({'case': name, 'outcome': 'supported'})
         properties = rg.VolumeMassProperties.Compute(body)
         try:
             volume = properties.Volume

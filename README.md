@@ -4,9 +4,9 @@
 
 Pipe Studio is a new RhinoCommon plugin for creating architectural members along path curves. It targets **Rhino 7 and Rhino 8 on macOS and Windows** with a shared Eto interface and AnyCPU assemblies.
 
-**Status: 0.10 alpha prerelease.** The current prerelease is on [GitHub](https://github.com/KnuckKnuck0123/PipeStudio/releases/tag/v0.10.0-alpha.10) and Rhino Package Manager. It includes custom profiles, multiple taper stations, border placement, straight frame assemblies, improved curved-section orientation, and uncapped path selection. Validation coverage and remaining host checks are recorded in [docs/TESTING.md](docs/TESTING.md). Future ideas are in [docs/ROADMAP.md](docs/ROADMAP.md).
+**Status: 0.10 alpha prerelease.** The current prerelease is **0.10.0-alpha.12** on Rhino Package Manager (see [GitHub Releases](https://github.com/KnuckKnuck0123/PipeStudio/releases) for release history). It includes custom profiles, multiple taper stations, border placement, straight frame assemblies, independent curved rail frames, post-join material coverage checks, structured issue inspection, remembered settings, and uncapped path selection. Validation coverage and remaining host checks are recorded in [docs/TESTING.md](docs/TESTING.md). Future ideas are in [docs/ROADMAP.md](docs/ROADMAP.md).
 
-The current version is **0.10.0-alpha.10**. Native validation covers Rhino 8 on macOS Apple Silicon; Rhino 7 and Windows host checks remain pending.
+Native validation covers Rhino 8 on macOS Apple Silicon; Rhino 7 and Windows host checks remain pending.
 
 **Testing this release?** Start with the [tester guide](docs/TESTER_GUIDE.md) for installation, a 15–20 minute test sequence, and a bug-report checklist. Report problems through [GitHub Issues](https://github.com/KnuckKnuck0123/PipeStudio/issues).
 
@@ -20,7 +20,7 @@ The current version is **0.10.0-alpha.10**. Native validation covers Rhino 8 on 
 - Start and end scale for tapered members; 1 means the entered dimensions. Scaling affects the entire section, including material thickness. Values must stay positive; apex taper to zero is not supported. Closed rails require equal scales.
 - Optional intermediate taper stations use `position:scale` pairs along rail length, such as `0.25:0.5, 0.5:1, 0.75:0.5`. Positions are fractions from 0 to 1, between the start and end scale controls.
 - Custom profiles use one closed planar Rhino curve for a solid section, or two nested closed coplanar curves for a hollow section. The resulting member is fixed when created; editing the source curves afterward does not update it.
-- Viewport preview, optional shading, optional end caps, and creation in one undo record. Original path curves are preserved.
+- Viewport preview, optional shading, **Flat cap ends** for planar end faces on every profile, and creation in one undo record. Uncheck the cap option for open ends; closed loops have no ends to cap. Original path curves are preserved.
 - **Join touching members** merges closed members into assembly solids. For centered square/rectangle borders, duplicate shared spans are built once before joining. Disconnected groups remain separate. Failed joins report an issue and retain the valid individual members.
 - Known join limits: the supplied converted-SubD circular border pair still fails to merge, and some curved offset/rotated square or rectangle assemblies also fail. The dialog reports the join issue and retains valid individual members. These are not supported joined configurations in this prerelease.
 - Closed border surfaces use fitted curves to reduce control points while retaining corner endpoints and staying within the model tolerance. Regenerate members with this build to use the lighter geometry.
@@ -31,7 +31,7 @@ These are idealized geometric sections with sharp corners. Steel sizes are custo
 
 ### Install from Rhino Package Manager
 
-Run `PackageManager`, enable **Include pre-releases**, search for **PipeStudio**, and install **0.10.0-alpha.10**. Restart Rhino, then run `PipeStudio`. See [McNeel's installation guide](https://www.rhino3d.com/en/docs/guides/scripts-plugins/how-to-use/) for Package Manager help.
+Run `PackageManager`, enable **Include pre-releases**, search for **PipeStudio**, and install **0.10.0-alpha.12**. Restart Rhino, then run `PipeStudio`. See [McNeel's installation guide](https://www.rhino3d.com/en/docs/guides/scripts-plugins/how-to-use/) for Package Manager help.
 
 ### Test without installing a package
 
@@ -69,8 +69,8 @@ Outputs:
 ```text
 bin/Release/net48/PipeStudio.rhp
 bin/Release/net7.0/PipeStudio.rhp
-build/packages/PipeStudio-0.10.0-alpha.10-rh7_0-any.yak
-build/packages/PipeStudio-0.10.0-alpha.10-rh8_0-any.yak
+build/packages/PipeStudio-0.10.0-alpha.12-rh7_0-any.yak
+build/packages/PipeStudio-0.10.0-alpha.12-rh8_0-any.yak
 ```
 
 The Rhino 7 distribution contains the `net48` plugin at the package root. The Rhino 8 distribution contains `net48/` and `net7.0/` folders so Rhino selects the matching runtime. Packages contain PipeStudio, its manifest, icon, readme, and MIT license; Rhino supplies RhinoCommon, Rhino.UI, and Eto.

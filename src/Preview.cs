@@ -9,6 +9,7 @@ namespace PipeStudio
         private readonly RhinoDoc document;
         internal GeometryBatch Batch;
         internal bool Shaded = true;
+        internal bool Edges;
         private readonly DisplayMaterial material = new DisplayMaterial(Color.FromArgb(43, 172, 163));
         internal StudioPreview(RhinoDoc doc) { document = doc; }
         protected override void CalculateBoundingBox(CalculateBoundingBoxEventArgs e)
@@ -24,7 +25,7 @@ namespace PipeStudio
                 foreach (var brep in member.Breps)
                 {
                     if (Shaded) e.Display.DrawBrepShaded(brep, material);
-                    e.Display.DrawBrepWires(brep, Color.FromArgb(22, 114, 110), 1);
+                    if (Edges || !Shaded) e.Display.DrawBrepWires(brep, Color.FromArgb(22, 114, 110), 1);
                 }
         }
         internal void Clear()

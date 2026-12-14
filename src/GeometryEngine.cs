@@ -18,6 +18,17 @@ namespace PipeStudio
     {
         public readonly List<GeneratedMember> Members = new List<GeneratedMember>();
         public readonly List<string> Errors = new List<string>();
+        public readonly List<GeometryIssue> Issues = new List<GeometryIssue>();
+        internal void ReportRailError(int index, Guid id, string message)
+        {
+            var issue = new GeometryIssue { RailIndex = index, RailId = id, Message = message };
+            Issues.Add(issue); Errors.Add(issue.Summary);
+        }
+        internal void ReportJoinError(string message)
+        {
+            var issue = new GeometryIssue { IsJoin = true, Message = message };
+            Issues.Add(issue); Errors.Add(issue.Summary);
+        }
         public void Dispose() { foreach (var m in Members) m.Dispose(); Members.Clear(); }
     }
 
@@ -44,7 +55,7 @@ namespace PipeStudio
                 Polyline points;
                 return curve != null && curve.TryGetPolyline(out points);
             });
-            if (settings.SupportsSectionOffset && rails.Count > 1 && !straightRails)
+            if (settings.JoinMembers && settings.SupportsSectionOffset && rails.Count > 1 && !straightRails)
             {
                 var assemblyPoints = new List<Point3d>();
                 foreach (var id in rails)
@@ -210,7 +221,7 @@ namespace PipeStudio
                             {
                                 var capped = body.CapPlanarHoles(doc.ModelAbsoluteTolerance);
                                 if (capped != null) { body.Dispose(); body = capped; member.Breps[j] = body; }
-                                if (!body.IsSolid) throw new InvalidOperationException("End caps failed; uncheck Cap ends or simplify the rail.");
+                                if (!body.IsSolid) throw new InvalidOperationException("End caps failed; uncheck Flat cap ends or simplify the rail.");
                             }
                             if (rail.IsClosed && !separateHollowWalls && !body.IsSolid)
                                 throw new InvalidOperationException("Closed rail produced an open surface. Try a simpler rail or smaller section.");
@@ -228,7 +239,7 @@ namespace PipeStudio
                 {
                     member.Dispose();
                     if (localSpans != null) foreach (var span in localSpans) span.Dispose();
-                    batch.Errors.Add("Rail " + (i + 1) + ": " + ex.Message);
+                    batch.ReportRailError(i, rails[i], ex.Message);
                 }
             }
             try
@@ -236,7 +247,7 @@ namespace PipeStudio
                 if (settings.JoinMembers && batch.Members.Count > 0)
                     JoinBatch(doc, batch, joinSpans);
             }
-            catch (Exception ex) { batch.Errors.Add("Join: " + ex.Message + " Individual valid members are retained."); }
+            catch (Exception ex) { batch.ReportJoinError(ex.Message + " Individual valid members are retained."); }
             finally { if (joinSpans != null) foreach (var span in joinSpans) span.Dispose(); }
             return batch;
         }
@@ -269,33 +280,80 @@ namespace PipeStudio
             else inputs.AddRange(batch.Members.SelectMany(m => m.Breps));
             if (inputs.Any(b => !b.IsSolid))
             {
-                batch.Errors.Add("Join: members must be closed solids; enable Cap ends for open paths.");
+                batch.ReportJoinError("members must be closed solids; enable Flat cap ends for open paths.");
                 return;
             }
+            // Include deduplicated spans in the coverage reference too: middle
+            // sections alone do not establish equivalent miter end geometry.
+            var materialInputs = spans != null ? spans.Select(span => span.Body).ToArray() : inputs.ToArray();
             var joined = Brep.CreateBooleanUnion(inputs, doc.ModelAbsoluteTolerance);
-            if ((joined == null || joined.Length == 0) && spans != null)
-                joined = Brep.CreateBooleanUnion(batch.Members.SelectMany(m => m.Breps), doc.ModelAbsoluteTolerance);
-            if (joined == null || joined.Length == 0 || joined.Any(b => b == null || !b.IsValid || !b.IsSolid))
+            bool complete = JoinQuality.CoversInputs(materialInputs, joined, doc.ModelAbsoluteTolerance);
+            if (!complete && spans != null)
+            {
+                if (joined != null) foreach (var body in joined) body?.Dispose();
+                var originalInputs = batch.Members.SelectMany(m => m.Breps).ToArray();
+                joined = Brep.CreateBooleanUnion(originalInputs, doc.ModelAbsoluteTolerance);
+                materialInputs = originalInputs;
+                complete = JoinQuality.CoversInputs(materialInputs, joined, doc.ModelAbsoluteTolerance);
+            }
+            if (!complete)
             {
                 if (joined != null) foreach (var b in joined) b?.Dispose();
-                batch.Errors.Add("Join: could not merge these members. Individual valid members are retained.");
+                batch.ReportJoinError("could not verify a complete solid union. Individual valid members are retained.");
                 return;
+            }
+            // Prepare every result before committing: a native cleanup exception must
+            // leave the original valid members available for the failure fallback.
+            var assemblies = new List<GeneratedMember>();
+            try
+            {
+                for (int i = 0; i < joined.Length; ++i)
+                {
+                    var body = joined[i];
+                    if (body.SolidOrientation == BrepSolidOrientation.Inward) body.Flip();
+                    body.Compact();
+                    if (!body.IsValid || !body.IsSolid)
+                        throw new InvalidOperationException("Assembly cleanup produced invalid geometry.");
+                    var assembly = new GeneratedMember { RailId = Guid.Empty };
+                    assembly.Breps.Add(body);
+                    assemblies.Add(assembly);
+                }
+            }
+            catch
+            {
+                foreach (var body in joined) body?.Dispose();
+                throw;
             }
             foreach (var member in batch.Members) member.Dispose();
             batch.Members.Clear();
-            foreach (var body in joined)
-            {
-                if (body.SolidOrientation == BrepSolidOrientation.Inward) body.Flip();
-                body.Compact();
-                var assembly = new GeneratedMember { RailId = Guid.Empty };
-                assembly.Breps.Add(body);
-                batch.Members.Add(assembly);
-            }
+            batch.Members.AddRange(assemblies);
         }
 
         // Closed architectural borders need a continuous orientation and a smooth sweep seam.
         // Intersect-and-trim miters can leave overlapping fins on short curved return edges.
         private static Brep[] SweepClosedFrame(RhinoDoc doc, Curve source, ProfileSettings settings,
+            IList<TaperStation> stations, Vector3d? assemblyNormal, List<JoinSpan> joinSpans)
+        {
+            // Conditioning independent sweeps around their own origin avoids
+            // native closed-sweep failures on translated but otherwise identical rails.
+            // Joined spans retain a common world context and their existing construction.
+            if (joinSpans != null || settings.JoinMembers)
+                return SweepClosedFrameCore(doc, source, settings, stations, assemblyNormal, joinSpans);
+            var center = source.GetBoundingBox(true).Center;
+            using (var local = source.DuplicateCurve())
+            {
+                if (!local.Transform(Transform.Translation(Point3d.Origin - center)))
+                    throw new InvalidOperationException("Cannot position the closed border for construction.");
+                var bodies = SweepClosedFrameCore(doc, local, settings, stations, null, null);
+                if (bodies == null) return null;
+                var restore = Transform.Translation(center - Point3d.Origin);
+                if (bodies.All(body => body != null && body.Transform(restore))) return bodies;
+                foreach (var body in bodies) body?.Dispose();
+                throw new InvalidOperationException("Cannot restore the closed border position.");
+            }
+        }
+
+        private static Brep[] SweepClosedFrameCore(RhinoDoc doc, Curve source, ProfileSettings settings,
             IList<TaperStation> stations, Vector3d? assemblyNormal, List<JoinSpan> joinSpans)
         {
             using (var rail = source.DuplicateCurve())
@@ -438,40 +496,65 @@ namespace PipeStudio
                     double step = Math.Sqrt(Math.Max(doc.ModelAbsoluteTolerance * radius * 2, 1e-12));
                     int samples = Math.Max(64, (int)Math.Ceiling(lengths[i] / step));
                     if (samples > 4096) throw new InvalidOperationException("Border needs too many samples at this tolerance.");
-                    if (joinSpans != null)
+                    int firstFace = faces.Count;
+                    var tracks = new Curve[4];
+                    try
                     {
-                        int firstFace = faces.Count;
-                        var tracks = new Curve[4];
-                        try
+                        double from = Enumerable.Range(0, 4).Max(j => Math.Max(0,
+                            (start[j] - rawStart[j]) * segment.TangentAtStart)) + step;
+                        double to = Enumerable.Range(0, 4).Max(j => Math.Max(0,
+                            -(end[j] - rawEnd[j]) * segment.TangentAtEnd)) + step;
+                        if (from + to > lengths[i] * .8)
                         {
-                            double from = Enumerable.Range(0, 4).Max(j => Math.Max(0,
-                                (start[j] - rawStart[j]) * segment.TangentAtStart)) + step;
-                            double to = Enumerable.Range(0, 4).Max(j => Math.Max(0,
-                                -(end[j] - rawEnd[j]) * segment.TangentAtEnd)) + step;
-                            if (from + to > lengths[i] * .8)
+                            double ratio = lengths[i] * .8 / (from + to);
+                            from *= ratio; to *= ratio;
+                        }
+                        for (int j = 0; j < 4; ++j)
+                        {
+                            var track = new List<Point3d>();
+                            for (int k = 0; k <= samples; ++k)
                             {
-                                double ratio = lengths[i] * .8 / (from + to);
-                                from *= ratio; to *= ratio;
+                                double distance = lengths[i] * k / samples;
+                                double t;
+                                if (k == 0) t = segment.Domain.T0;
+                                else if (k == samples) t = segment.Domain.T1;
+                                else if (!segment.LengthParameter(distance, out t))
+                                    throw new InvalidOperationException("Cannot sample the border.");
+                                track.Add(BorderSection(settings, segment.PointAt(t), segment.TangentAt(t), normal,
+                                    ScaleAt(stations, (starts[i] + distance) / total))[j]);
                             }
-                            for (int j = 0; j < 4; ++j)
+                            tracks[j] = Curve.CreateInterpolatedCurve(track, 3, CurveKnotStyle.Uniform);
+                        }
+                        ReduceTracks(tracks, doc.ModelAbsoluteTolerance * .25);
+                        double a = tracks[0].Domain.ParameterAt(from / lengths[i]);
+                        double b = tracks[0].Domain.ParameterAt(1 - to / lengths[i]);
+                        if (joinSpans == null)
+                        {
+                            // Keep section corners at common rail stations. Independent
+                            // per-edge interpolation can shear a curved rectangular section.
+                            var continuous = new Curve[4];
+                            try
                             {
-                                var track = new List<Point3d>();
-                                for (int k = 0; k <= samples; ++k)
-                                {
-                                    double distance = lengths[i] * k / samples;
-                                    double t;
-                                    if (k == 0) t = segment.Domain.T0;
-                                    else if (k == samples) t = segment.Domain.T1;
-                                    else if (!segment.LengthParameter(distance, out t))
-                                        throw new InvalidOperationException("Cannot sample the border.");
-                                    track.Add(BorderSection(settings, segment.PointAt(t), segment.TangentAt(t), normal,
-                                        ScaleAt(stations, (starts[i] + distance) / total))[j]);
-                                }
-                                tracks[j] = Curve.CreateInterpolatedCurve(track, 3, CurveKnotStyle.Uniform);
+                                double fractionA = from / lengths[i], fractionB = 1 - to / lengths[i];
+                                for (int j = 0; j < 4; ++j)
+                                    continuous[j] = ContinuousMiterTrack(tracks[j], a, b,
+                                        fractionA, fractionB, start[j], end[j],
+                                        segment.TangentAtStart, segment.TangentAtEnd);
+                                for (int j = 0; j < 4; ++j)
+                                    using (var surface = NurbsSurface.CreateRuledSurface(
+                                        continuous[j], continuous[(j + 1) % 4]))
+                                    {
+                                        if (surface == null)
+                                            throw new InvalidOperationException("Cannot construct continuous border side.");
+                                        faces.Add(surface.ToBrep());
+                                    }
                             }
-                            ReduceTracks(tracks, doc.ModelAbsoluteTolerance * .25);
-                            double a = tracks[0].Domain.ParameterAt(from / lengths[i]);
-                            double b = tracks[0].Domain.ParameterAt(1 - to / lengths[i]);
+                            finally { foreach (var track in continuous) track?.Dispose(); }
+                        }
+                        else
+                        {
+                            // Assembly unions rely on these explicit transition patches
+                            // around shared spans and their coincident miter end faces.
                             var midStart = tracks.Select(c => c.PointAt(a)).ToArray();
                             var midEnd = tracks.Select(c => c.PointAt(b)).ToArray();
                             for (int j = 0; j < 4; ++j)
@@ -515,47 +598,8 @@ namespace PipeStudio
                             }
                             finally { foreach (var face in partFaces) face.Dispose(); }
                         }
-                        finally { foreach (var track in tracks) track?.Dispose(); }
-                        continue;
                     }
-                    var edges = new Curve[4];
-                    try
-                    {
-                        for (int j = 0; j < 4; ++j)
-                        {
-                            double from = Math.Max(0, (start[j] - rawStart[j]) * segment.TangentAtStart);
-                            double to = Math.Max(0, -(end[j] - rawEnd[j]) * segment.TangentAtEnd);
-                            double margin = Math.Min(step, lengths[i] * .025);
-                            from += margin; to += margin;
-                            var track = new List<Point3d> { start[j] };
-                            for (int k = 1; k < samples; ++k)
-                            {
-                                double distance = lengths[i] * k / samples;
-                                if (distance <= from || lengths[i] - distance <= to) continue;
-                                double t;
-                                if (!segment.LengthParameter(distance, out t))
-                                    throw new InvalidOperationException("Cannot sample the border.");
-                                track.Add(BorderSection(settings, segment.PointAt(t), segment.TangentAt(t),
-                                    normal, ScaleAt(stations, (starts[i] + distance) / total))[j]);
-                            }
-                            track.Add(end[j]);
-                            edges[j] = track.Count > 3 ? Curve.CreateInterpolatedCurve(track, 3) :
-                                new LineCurve(track[0], track[track.Count - 1]);
-                        }
-                        ReduceTracks(edges, doc.ModelAbsoluteTolerance * .25);
-                        for (int j = 0; j < 4; ++j)
-                        {
-                            int next = (j + 1) % 4;
-                            using (var a = new LineCurve(end[j], end[next]))
-                            using (var b = new LineCurve(start[next], start[j]))
-                            {
-                                var face = Brep.CreateEdgeSurface(new[] { edges[j], a, edges[next], b });
-                                if (face == null) throw new InvalidOperationException("Cannot construct the border corner.");
-                                faces.Add(face);
-                            }
-                        }
-                    }
-                    finally { foreach (var edge in edges) edge?.Dispose(); }
+                    finally { foreach (var track in tracks) track?.Dispose(); }
                 }
                 return Brep.JoinBreps(faces, doc.ModelAbsoluteTolerance);
             }
@@ -673,6 +717,52 @@ namespace PipeStudio
             return false;
         }
 
+        // Stitch two cubic Bezier end transitions to the unchanged
+        // central NURBS track using explicit common knots. C1 matching at each
+        // trim ring eliminates the extra patch seams without re-fitting the span.
+        private static Curve ContinuousMiterTrack(Curve reference, double a, double b,
+            double fractionA, double fractionB, Point3d cornerStart, Point3d cornerEnd,
+            Vector3d startTangent, Vector3d endTangent)
+        {
+            using (var trimmed = reference.Trim(a, b))
+            using (var middle = trimmed?.ToNurbsCurve())
+            {
+                if (middle == null || middle.Degree != 3 || middle.IsRational ||
+                    !(fractionA > 0 && fractionB < 1 && fractionB > fractionA))
+                    throw new InvalidOperationException("Unsupported continuous border track.");
+                middle.Domain = new Interval(fractionA, fractionB);
+                var first = middle.PointAtStart;
+                var last = middle.PointAtEnd;
+                var derivativeStart = middle.DerivativeAt(fractionA, 1)[1];
+                var derivativeEnd = middle.DerivativeAt(fractionB, 1)[1];
+                if (!startTangent.Unitize() || !endTangent.Unitize())
+                    throw new InvalidOperationException("Invalid border tangent.");
+                int count = middle.Points.Count;
+                var result = new NurbsCurve(3, false, 4, count + 6);
+                try
+                {
+                    result.Points.SetPoint(0, cornerStart);
+                    result.Points.SetPoint(1, cornerStart + startTangent * (cornerStart.DistanceTo(first) / 3));
+                    result.Points.SetPoint(2, first - derivativeStart * (fractionA / 3));
+                    for (int k = 0; k < count; ++k)
+                        result.Points.SetPoint(k + 3, middle.Points[k].Location);
+                    result.Points.SetPoint(count + 3, last + derivativeEnd * ((1 - fractionB) / 3));
+                    result.Points.SetPoint(count + 4, cornerEnd - endTangent * (last.DistanceTo(cornerEnd) / 3));
+                    result.Points.SetPoint(count + 5, cornerEnd);
+                    var knots = new List<double> { 0, 0, 0, fractionA, fractionA, fractionA };
+                    for (int k = 3; k < middle.Knots.Count - 3; ++k) knots.Add(middle.Knots[k]);
+                    knots.AddRange(new[] { fractionB, fractionB, fractionB, 1.0, 1.0, 1.0 });
+                    if (knots.Count != result.Knots.Count)
+                        throw new InvalidOperationException("Continuous track knot count mismatch.");
+                    for (int k = 0; k < knots.Count; ++k) result.Knots[k] = knots[k];
+                    if (!result.IsValid)
+                        throw new InvalidOperationException("Invalid continuous border track.");
+                    return result;
+                }
+                catch { result.Dispose(); throw; }
+            }
+        }
+
         private static void AddTransition(List<Brep> faces, Point3d a, Point3d b, Point3d c, Point3d d)
         {
             using (var first = new LineCurve(a, b))
@@ -728,7 +818,7 @@ namespace PipeStudio
                 }
                 var union = Brep.CreateBooleanUnion(capped, tolerance);
                 if (union == null) return pieces;
-                if (union.Length == 1 && union[0] != null && union[0].IsValid && union[0].IsSolid)
+                if (union.Length == 1 && JoinQuality.CoversInputs(capped, union, tolerance))
                 {
                     foreach (var piece in pieces) piece.Dispose();
                     return union;

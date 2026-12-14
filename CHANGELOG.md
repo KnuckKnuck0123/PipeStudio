@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.10.0-alpha.12 — 2026-10-25
+
+- Keep independent curved members aligned to their own rail frames, regardless of unrelated selected curves or the 200-member preview boundary.
+- Build independent closed frames near a local origin to avoid translated closed-curve sweep failures.
+- Verify input material coverage before accepting joined geometry, retaining valid originals when a union loses material or is invalid.
+- Add structured rail/join issues, clearer partial-success counts, selectable problem rails, and independent preview edge visibility.
+- Remember valid settings with Reset and save complete versioned member settings for future editing.
+- Include alpha.11's flat-cap clarification and common-parameter curved-frame corner improvements.
+- Correct per-source volume QC and distinguish supported geometry, verified fallbacks, known limitations, and untested host behavior.
+- Circular converted-border assembly joins, some curved offset/rotated joins, and kinked taper remain limited; Rhino 7 and Windows host checks remain pending.
+
+## 0.10.0-alpha.11 — Local testing build
+
+- Clarify the existing flat end-cap option as **Flat cap ends**, including its behavior for hollow custom profiles and closed loops.
+- Add native checks for planar endpoint caps and open ends across all profiles, taper modes, and supported curved/kinked paths.
+- Preserve valid individual members until every joined result has finished normalization and validation.
+- Keep the four boundaries of individual curved square/rectangle/lumber frames on shared parameters and blend them smoothly into their miter corners. This removes measured section drift and reduces stored control points on the supplied converted-face borders.
+- Add 72 measured curved-border sections with joins on and off. Circular assembly joins and the documented offset/rotated join cases remain unresolved.
+
 ## 0.10.0-alpha.10 — 2026-10-19
 
 - Keep open planar curved sections aligned to the rail plane using matching section frames and sweep orientation, including vertical/tilted arcs and S curves.
