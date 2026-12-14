@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.0-alpha.13 — 2026-12-13
+
+- Add a `PipeStudio` Rhino toolbar (`PipeStudio.rui`) bundled in both Yak packages, with a button that runs `! _PipeStudio` and simplified light/dark vector SVG icons.
+
 ## 0.10.0-alpha.12 — 2026-10-25
 
 - Keep independent curved members aligned to their own rail frames, regardless of unrelated selected curves or the 200-member preview boundary.

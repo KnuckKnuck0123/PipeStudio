@@ -27,6 +27,9 @@ def main():
     icon_path = root / "package" / icon_name
     if not icon_path.is_file():
         raise SystemExit(f"Missing package icon: {icon_path}")
+    rui_path = root / "package" / "PipeStudio.rui"
+    if not rui_path.is_file():
+        raise SystemExit(f"Missing toolbar file: {rui_path}")
     if not args.no_build:
         subprocess.run(["dotnet", "build", str(root / "PipeStudio.csproj"), "-c", "Release",
                         "--disable-build-servers", "--maxcpucount:1", "/p:UseSharedCompilation=false"], check=True)
@@ -47,6 +50,7 @@ def main():
             with zipfile.ZipFile(temporary_path, "w", zipfile.ZIP_DEFLATED) as package:
                 package.write(manifest, "manifest.yml")
                 package.write(icon_path, icon_name)
+                package.write(rui_path, "PipeStudio.rui")
                 package.write(root / "README.md", "README.md")
                 package.write(root / "LICENSE", "LICENSE")
                 for framework in frameworks:

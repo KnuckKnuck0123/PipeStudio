@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RhinoUI guid="c8a1d4f0-5b2e-4f83-9c12-7e3a6d4b8001" plug_in_guid="74d33b47-ef41-4740-aab3-01a3e5f0cbd4" major_ver="5" minor_ver="0" localize="False" default_language_id="1033">
+  <extend_rhino_menus />
+  <menus />
+  <tool_bar_groups>
+    <tool_bar_group guid="c8a1d4f0-5b2e-4f83-9c12-7e3a6d4b8002" dock_bar_guid32="c8a1d4f0-5b2e-4f83-9c12-7e3a6d4b8002" dock_bar_guid64="c8a1d4f0-5b2e-4f83-9c12-7e3a6d4b8002" active_tool_bar_group="c8a1d4f0-5b2e-4f83-9c12-7e3a6d4b8004" single_file="False" hide_single_tab="True">
+      <text><locale_1033>PipeStudio</locale_1033></text>
+      <dock_bar_info visible="True" floating="True" />
+      <tool_bar_group_item guid="c8a1d4f0-5b2e-4f83-9c12-7e3a6d4b8003" major_version="1" minor_version="1">
+        <text><locale_1033>PipeStudio</locale_1033></text>
+        <tool_bar_id>c8a1d4f0-5b2e-4f83-9c12-7e3a6d4b8004</tool_bar_id>
+      </tool_bar_group_item>
+    </tool_bar_group>
+  </tool_bar_groups>
+  <tool_bars>
+    <tool_bar guid="c8a1d4f0-5b2e-4f83-9c12-7e3a6d4b8004" bitmap_id="c8a1d4f0-5b2e-4f83-9c12-7e3a6d4b8007" item_display_style="control_only">
+      <text><locale_1033>PipeStudio</locale_1033></text>
+      <tool_bar_item guid="c8a1d4f0-5b2e-4f83-9c12-7e3a6d4b8005" button_display_mode="control_only" button_style="normal">
+        <text><locale_1033>PipeStudio</locale_1033></text>
+        <left_macro_id>c8a1d4f0-5b2e-4f83-9c12-7e3a6d4b8006</left_macro_id>
+      </tool_bar_item>
+    </tool_bar>
+  </tool_bars>
+  <macros>
+    <macro_item guid="c8a1d4f0-5b2e-4f83-9c12-7e3a6d4b8006" bitmap_id="c8a1d4f0-5b2e-4f83-9c12-7e3a6d4b8007">
+      <text><locale_1033>Macro.PipeStudio</locale_1033></text>
+      <tooltip><locale_1033>PipeStudio — Create architectural profile members along curves</locale_1033></tooltip>
+      <help_text><locale_1033>Open the PipeStudio profile sweep panel</locale_1033></help_text>
+      <button_text><locale_1033>PipeStudio</locale_1033></button_text>
+      <menu_text><locale_1033>PipeStudio</locale_1033></menu_text>
+      <script>! _PipeStudio</script>
+    </macro_item>
+  </macros>
+  <icons>
+    <icon guid="c8a1d4f0-5b2e-4f83-9c12-7e3a6d4b8007">
+      <light><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="100%" height="100%">
+  <path d="M 14,31.5 C 22.5,31.5 21.5,12 36.5,12" fill="none" stroke="#27272A" stroke-width="14.5" stroke-linecap="round"/>
+  <path d="M 14,31.5 C 22.5,31.5 21.5,12 36.5,12" fill="none" stroke="#D4D4D8" stroke-width="10.2" stroke-linecap="round"/>
+  <path d="M 14.5,29 C 21.5,29 21.2,9.8 35.5,9.8" fill="none" stroke="#F4F4F5" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M 14,31.5 C 22.5,31.5 21.5,12 36.5,12" fill="none" stroke="#00A8CC" stroke-width="2.6" stroke-linecap="round"/>
+  <polygon points="34.5,6.8 40.5,6.8 43.5,12 40.5,17.2 34.5,17.2 31.5,12" fill="#E4E4E7" stroke="#27272A" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="35.6,9 39.4,9 41.2,12 39.4,15 35.6,15 33.8,12" fill="#18181B"/>
+  <polygon points="9.5,24 18.5,24 23,31.5 18.5,39 9.5,39 5,31.5" fill="#E4E4E7" stroke="#27272A" stroke-width="2.2" stroke-linejoin="round"/>
+  <polygon points="11.2,27 16.8,27 19.6,31.5 16.8,36 11.2,36 8.4,31.5" fill="#18181B"/>
+  <path d="M 10.8,34.2 L 15.8,30.2" fill="none" stroke="#00D4FF" stroke-width="2.3" stroke-linecap="round"/>
+  <circle cx="28.2" cy="14.2" r="3.4" fill="#00D4FF" stroke="#18181B" stroke-width="1.6"/>
+</svg></light>
+      <dark><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="100%" height="100%">
+  <path d="M 14,31.5 C 22.5,31.5 21.5,12 36.5,12" fill="none" stroke="#E4E4E7" stroke-width="14.5" stroke-linecap="round"/>
+  <path d="M 14,31.5 C 22.5,31.5 21.5,12 36.5,12" fill="none" stroke="#3F3F46" stroke-width="10.2" stroke-linecap="round"/>
+  <path d="M 14.5,29 C 21.5,29 21.2,9.8 35.5,9.8" fill="none" stroke="#71717A" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M 14,31.5 C 22.5,31.5 21.5,12 36.5,12" fill="none" stroke="#22D3EE" stroke-width="2.6" stroke-linecap="round"/>
+  <polygon points="34.5,6.8 40.5,6.8 43.5,12 40.5,17.2 34.5,17.2 31.5,12" fill="#52525B" stroke="#E4E4E7" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="35.6,9 39.4,9 41.2,12 39.4,15 35.6,15 33.8,12" fill="#09090B"/>
+  <polygon points="9.5,24 18.5,24 23,31.5 18.5,39 9.5,39 5,31.5" fill="#52525B" stroke="#E4E4E7" stroke-width="2.2" stroke-linejoin="round"/>
+  <polygon points="11.2,27 16.8,27 19.6,31.5 16.8,36 11.2,36 8.4,31.5" fill="#09090B"/>
+  <path d="M 10.8,34.2 L 15.8,30.2" fill="none" stroke="#22D3EE" stroke-width="2.3" stroke-linecap="round"/>
+  <circle cx="28.2" cy="14.2" r="3.4" fill="#22D3EE" stroke="#09090B" stroke-width="1.6"/>
+</svg></dark>
+    </icon>
+  </icons>
+  <bitmaps />
+</RhinoUI>
